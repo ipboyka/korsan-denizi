@@ -1,0 +1,36 @@
+/* Güverte Bilardosu: beyaz inciyi parmağınla geri çek, bırakınca vurur. Beş vuruşta en çok gülleyi deliğe sokan kazanır. */
+import { $ } from '../el.js';
+import { ses } from '../ses.js';
+import { K, RENK, Yuzey, kar } from '../piksel.js';
+import { rastgele, bekle } from '../araclar.js';
+const W = 150, H = 236, R = 6, DELIK = 12.5, TOP = 8;
+const delikler = [[4, 4], [W - 4, 4], [1, H / 2], [W - 1, H / 2], [4, H - 4], [W - 4, H - 4]];
+export function masa() {
+  const p = 13, s = new Yuzey(W + 2 * p, H + 2 * p); s.kutu(0, 0, s.w, s.h, K.cizgi); s.kutu(1, 1, s.w - 2, s.h - 2, K.ahsap); s.kutu(1, 1, s.w - 2, 2, K.kupeste); s.kutu(1, 1, 2, s.h - 2, K.kupeste); s.kutu(s.w - 3, 3, 2, s.h - 4, K.ahsapK); s.kutu(3, s.h - 3, s.w - 4, 2, K.ahsapK);
+  s.kutu(p - 4, p - 4, W + 8, H + 8, K.cizgi); for (let y = -3; y < H + 3; y++) for (let x = -3; x < W + 3; x++) { const ip = x < 0 || y < 0 || x >= W || y >= H, sut = Math.floor((x + 3) / 13), ek = (y + sut * 61) % 84; s.p(x + p, y + p, ip ? (((x + y) >> 1) % 2 ? K.kumK : K.kumI) : (x + 3) % 13 === 0 ? K.guverteK : ek === 0 ? K.guverteK : kar(sut, Math.floor((y + sut * 61) / 84), 3) > .55 ? K.guverteA : K.guverte); }
+  for (const [x, y] of delikler) { s.daire(x + p, y + p, DELIK + 1.5, K.cizgi); s.daire(x + p, y + p, DELIK + .4, K.altinK); s.daire(x + p, y + p, DELIK - 1, K.cizgi); s.daire(x + p, y + p + 1, DELIK - 2.4, K.siyah); } for (const [x, y] of [[5, 5], [s.w - 6, 5], [5, s.h - 6], [s.w - 6, s.h - 6]]) { s.daire(x, y, 2, K.altinK); s.p(x - 1, y - 1, K.altinA); } return { c: s.tuval(), p };
+}
+export function topCiz(renk) { const s = new Yuzey(16, 16), [a, o, d] = renk === 'inci' ? [K.yelkenA, K.kemik, K.yelkenK] : [RENK[renk].p.acik, RENK[renk].p.ana, RENK[renk].p.koyu]; s.daire(8, 8, R + .4, K.cizgi); s.daire(8, 8, R - .6, d); s.daire(7.3, 7.2, R - 1.8, o); s.daire(6, 5.8, 1.7, a); if (renk !== 'inci') { s.kutu(3, 10, 10, 1, K.cizgi); } else s.p(5, 5, K.yelkenA); return s.tuval(); }
+export async function bilardo({ tohum, vurus: hakki }, { s, yaris, bildir }) {
+  const r = rastgele(tohum), M = masa(), C = { inci: topCiz('inci') }, t0 = performance.now(); let dusen = 0, vurus = hakki, nisan = null, ruh = [];
+  const T = [{ x: W / 2, y: H * .78, vx: 0, vy: 0, c: 'inci' }], yer = [[0, 0], [-1, -1], [1, -1], [-2, -2], [0, -2], [2, -2], [-1, -3], [1, -3]]; r.karistir([0, 1, 2, 3, 4, 5, 6, 7]).slice(0, TOP).forEach((c, i) => { C[c] = topCiz(c); T.push({ x: W / 2 + yer[i][0] * (R + 3.2) + r.ara(-2.5, 2.5), y: H * .4 + yer[i][1] * (R * 1.9 + 2) + r.ara(-2.5, 2.5), vx: 0, vy: 0, c }); });
+  const yaz = () => { yaris.bilgi(`Kalan vuruş: ${vurus}`); yaris.skor(dusen + ' gülle'); }; yaz(); $('#alt').innerHTML = '<p class="orta golgeli ipucu">Parmağını geri çek ve bırak</p>'; s.bosluk = { ust: $('#ust').offsetHeight + 4, alt: 4 };
+  const olc = () => { s.bak({ x: 0, y: 0, w: W + 26, h: H + 26 }, { sure: 0, pay: 3 }); }; olc(); s.degisti = olc;
+  const adim = dt => {
+    for (const t of T) { if (t.dus) continue; t.x += t.vx * dt; t.y += t.vy * dt; const v = Math.hypot(t.vx, t.vy), f = Math.max(0, v - (17 + v * .36) * dt) / (v || 1); t.vx *= f; t.vy *= f; for (const [dx, dy] of delikler) if (Math.hypot(t.x - dx, t.y - dy) < DELIK - 1) { t.dus = true; ruh.push({ x: dx, y: dy, c: t.c, t: s.t }); ses.delik(); if (t.c !== 'inci') { dusen++; yaz(); bildir(dusen / TOP); } break; } if (t.dus) continue; const yk = delikler.some(([dx, dy]) => Math.hypot(t.x - dx, t.y - dy) < DELIK + 2); if (!yk) { if (t.x < R) { t.x = R; t.vx = Math.abs(t.vx) * .9; ses.top(); } if (t.x > W - R) { t.x = W - R; t.vx = -Math.abs(t.vx) * .9; ses.top(); } if (t.y < R) { t.y = R; t.vy = Math.abs(t.vy) * .9; ses.top(); } if (t.y > H - R) { t.y = H - R; t.vy = -Math.abs(t.vy) * .9; ses.top(); } } }
+    for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) { const a = T[i], b = T[j]; if (a.dus || b.dus) continue; const dx = b.x - a.x, dy = b.y - a.y, u = Math.hypot(dx, dy); if (u >= 2 * R || !u) continue; const nx = dx / u, ny = dy / u, p = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny, k = (2 * R - u) / 2; a.x -= nx * k; a.y -= ny * k; b.x += nx * k; b.y += ny * k; if (p > 0) { const g = p * .96; a.vx -= g * nx; a.vy -= g * ny; b.vx += g * nx; b.vy += g * ny; if (p > 12) ses.top(); } }
+  };
+  const hareketli = () => T.some(t => !t.dus && Math.hypot(t.vx, t.vy) > 1.5); let birikim = 0, oynuyor = false;
+  s.ciz = (g, t, dt) => {
+    if (oynuyor) { birikim += dt; while (birikim > 1 / 240) { adim(1 / 240); birikim -= 1 / 240; } }
+    g.fillStyle = '#1d5580'; g.fillRect(0, 0, s.w, s.h); for (let y = -8; y < s.h; y += 14) for (let x = (y * 3) % 34 - 34; x < s.w; x += 34) { g.fillStyle = 'rgba(165,223,226,.35)'; g.fillRect(Math.round(x + Math.sin(t + y) * 4), y, 9, 1); } g.translate(-s.kx, -s.ky); g.drawImage(M.c, 0, 0); g.translate(M.p, M.p); ruh = ruh.filter(o => { const q = (t - o.t) / .3; if (q > 1) return false; const n = Math.round(16 * (1 - q)); g.drawImage(C[o.c], Math.round(o.x - n / 2), Math.round(o.y - n / 2), n, n); return true; });
+    for (const o of T) if (!o.dus) { g.fillStyle = 'rgba(42,22,32,.3)'; g.fillRect(Math.round(o.x) - 4, Math.round(o.y) + 5, 11, 3); } for (const o of T) if (!o.dus) g.drawImage(C[o.c], Math.round(o.x) - 8, Math.round(o.y) - 8);
+    if (nisan?.g > .04) { const b = T[0]; let x = b.x, y = b.y; for (let i = 0; i < 60; i++) { x += nisan.x * 3; y += nisan.y * 3; if (x < R || y < R || x > W - R || y > H - R) break; const car = T.some((o, j) => j && !o.dus && Math.hypot(o.x - x, o.y - y) < 2 * R); if (i % 3 === 0 || car) { g.fillStyle = car ? '#c93a3f' : '#fffaf0'; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2); } if (car) { for (let q = 0; q < 24; q++) g.fillRect(Math.round(x + Math.cos(q / 24 * 6.283) * R), Math.round(y + Math.sin(q / 24 * 6.283) * R), 1, 1); break; } } for (let i = 0; i < 10; i++) { g.fillStyle = i / 10 < nisan.g ? (i > 6 ? '#c93a3f' : '#f9c74c') : 'rgba(42,22,32,.45)'; g.fillRect(Math.round(b.x) - 15 + i * 3, Math.round(b.y) + 13, 2, 4); } }
+  };
+  while (vurus > 0 && dusen < TOP) {
+    const son = Promise.race([new Promise(v => { let b = null; s.dokun = { bas: p => { b = p; }, surukle: p => { if (!b) return; const dx = b.x - p.x, dy = b.y - p.y, u = Math.hypot(dx, dy); nisan = u ? { x: dx / u, y: dy / u, g: Math.min(1, u / 74) } : null; }, birak: () => { b = null; if (nisan?.g > .08) v(true); else nisan = null; } }; }), bekle(12000).then(() => false)]);
+    if (!await son) { nisan = null; vurus--; yaz(); continue; } s.dokun = {}; T[0].vx = nisan.x * nisan.g * 540; T[0].vy = nisan.y * nisan.g * 540; nisan = null; vurus--; yaz(); $('#alt').innerHTML = ''; if (!vurus) yaris.sis(); ses.atis(); oynuyor = true; const b0 = s.t; await bekle(120); while (hareketli() && s.t - b0 < 9) await bekle(60); oynuyor = false; T.forEach(t => { t.vx = t.vy = 0; });
+    if (T[0].dus) { ses.yanlis(); await bekle(300); Object.assign(T[0], { dus: false, x: W / 2, y: H * .78 }); for (let i = 0; i < 12 && T.some((o, j) => j && !o.dus && Math.hypot(o.x - T[0].x, o.y - T[0].y) < 2 * R + 1); i++) T[0].x += (i % 2 ? -1 : 1) * (i + 1) * 5; }
+  }
+  await bekle(700); s.degisti = null; return { deger: dusen, sure: (performance.now() - t0) / 1000 };
+}
